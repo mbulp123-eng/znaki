@@ -7,7 +7,7 @@ article,dialog{background:white;border:0;border-radius:25px;box-shadow:0 10px 35
 <article><div class="banner"><svg viewBox="0 0 180 126" aria-hidden="true"><circle cx="130" cy="53" r="29" fill="#ffd17e"/><path fill="#326386" d="M0 126L45 62 80 92 143 64 180 92V126"/><path fill="#21958a" d="M22 126L97 37 179 126"/><path fill="#d8fff3" d="M63 77L97 37 131 74 107 64 98 76 86 62"/><path fill="#52c4a4" d="M69 126L153 83 180 109V126"/><path stroke="white" stroke-width="2" d="M97 38V10"/><path fill="#ff9874" d="M98 10L122 18 98 26"/></svg><b id="level"></b><h1 id="title1"></h1><div id="bar"></div></div>
 <section><div class="row"><small id="label"></small><button class="link" id="hint" onclick="helpMe()">Подсказка</button></div>
 <div id="exp"></div><div id="line"></div><aside aria-live="polite" id="msg"></aside><h2 id="ask"></h2><div id="keys"></div><div id="action"></div></section></article>
-<footer>Для перехода реши 5 примеров самостоятельно.<div id="save"></div></footer></main>
+<div id="sharebox"></div><footer><span id="foot">Для перехода реши 5 примеров самостоятельно.</span><div id="teacherLink"><button class="link" onclick="jump('teacher')">Кабинет учителя →</button></div><div id="save"></div></footer></main>
 <dialog id="modal"></dialog>
 <script>
 const $=id=>document.getElementById(id), abs=Math.abs,sg=Math.sign,N=x=>String(x).replace('-','−'),P=x=>x<0?'('+N(x)+')':N(x),R=n=>1+Math.floor(Math.random()*n),rand=n=>R(2)==1?n:-n;
@@ -45,13 +45,14 @@ function gen(l,k,kind){
  return {...q,t,step:'Сначала вычисли '+p.t+'. '+(l>=14?'Затем вычисли вторую скобку.':p.step),why:p.t+' = '+N(p.v)+'.'+(p.extra||'')+' Остаётся '+q.t+'. '+q.why}
 }
 function next(){
- let old=s.q,repeat=old?.used;
+ clock=Date.now();let old=s.q,repeat=old?.used;
+ if(custom){let i=(s.solo%custom.items.length),item=custom.items[i];s.q={t:item.t,v:item.v,why:item.h||'Проверь ответ.',step:item.h||'Сначала определи знак ответа.',phase:0,digits:'',tries:0,h:0,similar:repeat};draw();return}
  if(s.k==5){s.k=0;s.l++}
  let q;for(let i=0;i<30;i++){q=gen(s.l,repeat&&s.l==1?1:s.k,repeat&&s.l<=10?old.o:null);if(q.t!=old?.t)break}
  s.q={...q,phase:0,digits:'',tries:0,h:0,similar:repeat};draw()
 }
 function axis(q){
- if(s.l>6)return '';
+ if(custom||s.l>6)return '';
  let end=Math.max(5,abs(q.a),abs(q.v)),X=i=>180+i*156/end;
  let h='<svg viewBox="0 0 360 71" role="img" aria-label="Числовая прямая. Начало движения '+N(q.a)+'"><path d="M10 38H350l-6 -4m6 4l-6 4" stroke="#7891a4" fill="none"/>';
  for(let i=-end;i<=end;i++)h+='<path stroke="#71879b" d="M'+X(i)+' 34v8"/><text font-size="'+(end>7?10:13)+'" x="'+X(i)+'" y="60" text-anchor="middle" fill="#304960">'+N(i)+'</text>';
@@ -62,25 +63,26 @@ function draw(){
  let q=s.q,done=q.phase==2;
  $('level').textContent='Уровень '+s.l+'  •  '+s.k+' из 5';$('title1').textContent=names[Math.min(s.l,14)-1];
  $('bar').innerHTML=Array.from({length:5},(_,i)=>'<span class="'+(i<s.k?'on':'')+'"></span>').join('');
+ if(custom){$('title1').textContent=custom.name;$('level').textContent='Задание '+((s.solo-(done&&!q.used?1:0))%custom.items.length+1)+' из '+custom.items.length;$('bar').innerHTML='<progress value="'+((s.solo-(done&&!q.used?1:0))%custom.items.length+(done&&!q.used?1:0))+'" max="'+custom.items.length+'"></progress>'}
  $('label').textContent=q.similar?'Закрепление':'Пример № '+(s.total+(done?0:1));
  $('hint').hidden=done||q.h>=3;$('hint').textContent=q.h==2?'Показать решение':q.h?'Ещё подсказка':'Подсказка';
- $('exp').className=q.t.length>12?'long':'';$('exp').innerHTML=q.t+' = <em>'+(done?N(q.v):q.phase?(q.v<0?'−':'+')+(q.digits||'□'):'?')+'</em>';
+ $('exp').className=q.t.length>12?'long':'';$('exp').innerHTML=esc(q.t)+' = <em>'+(done?N(q.v):q.phase?(q.v<0?'−':'+')+(q.digits||'□'):'?')+'</em>';
  $('line').innerHTML=axis(q);$('msg').className=done?'good':'';$('msg').textContent=q.msg||'';
- $('ask').textContent=done?(s.k==5?'Уровень пройден!':q.used?'Теперь попробуй похожий пример':'Верно!'):q.phase?'Введи число без знака':'Какой знак у ответа?';
+ $('ask').textContent=done?(!custom&&s.k==5?'Уровень пройден!':q.used?'Теперь попробуй похожий пример':'Верно!'):q.phase?'Введи число без знака':'Какой знак у ответа?';
  $('keys').className=q.phase?'':'sign';$('keys').innerHTML=done?'':(q.phase?'123456789C0⌫'.split(''):['−','0','+']).map(z=>'<button aria-label="'+({'−':'Минус','+':'Плюс','C':'Очистить','⌫':'Стереть цифру'}[z]||z)+'" onclick="press(\''+z+'\')">'+(z=='C'?'С':z)+'</button>').join('');
- $('action').innerHTML=done?'<button class="primary" onclick="next()">'+(s.k==5?'Перейти на уровень '+(s.l+1):'Дальше')+' →</button>':q.phase?'<button class="primary" onclick="check()">Проверить</button>':'';
+ $('action').innerHTML=done?'<button class="primary" onclick="next()">'+(!custom&&s.k==5?'Перейти на уровень '+(s.l+1):'Дальше')+' →</button>':q.phase?'<button class="primary" onclick="check()">Проверить</button>':'';
  save()
 }
 function solution(q){return q.why+' '+q.t+' = '+N(q.v)+'.'}
-function helpMe(){let q=s.q;if(!q.h)s.hints++;q.used=true;q.h++;q.msg=q.h==1?(s.l<=6?'Фиолетовая точка показывает первое число. В какую сторону пойдёшь?':s.l>=11?'Определи порядок действий. Скобки идут первыми.':q.o=='−'?'Что станет со знаком второго числа после замены вычитания сложением?':q.o=='+'?'Сравни модули чисел.':'Посмотри, совпадают ли знаки двух чисел.'):q.h==2?q.step:solution(q);draw()}
+function helpMe(){let q=s.q;if(!q.h)s.hints++;q.used=true;q.h++;q.msg=custom?(q.h<3?q.step:solution(q)):q.h==1?(s.l<=6?'Фиолетовая точка показывает первое число. В какую сторону пойдёшь?':s.l>=11?'Определи порядок действий. Скобки идут первыми.':q.o=='−'?'Что станет со знаком второго числа после замены вычитания сложением?':q.o=='+'?'Сравни модули чисел.':'Посмотри, совпадают ли знаки двух чисел.'):q.h==2?q.step:solution(q);draw()}
 function fail(type,value){
- let q=s.q;s[type]++;q.tries++;q.used=true;q[type]=true;s.errors.unshift(q.t+' = '+N(q.v)+'  ·  '+(type=='sign'?'выбран знак ':'введён модуль ')+value);s.errors.length=Math.min(10,s.errors.length);
+ let q=s.q;s[type]++;q.tries++;q.used=true;q[type]=true;s.errors.unshift(q.t+' = '+N(q.v)+'  ·  '+(type=='sign'?'выбран знак ':'введён модуль ')+value);s.errors.length=Math.min(10,s.errors.length);record(false);
  q.msg=(type=='sign'?'Проверь знак. ':'Знак верный. Проверь вычисление. ')+(q.tries>=2?solution(q):type=='sign'?q.step:q.why)+' Попробуй ещё раз.';q.digits='';draw()
 }
 function finish(){
  let q=s.q;q.phase=2;s.total++;let r=s.rows[s.l]??={total:0,solo:0,sign:0,num:0};r.total++;if(q.sign)r.sign++;if(q.num)r.num++;
  if(!q.used){s.k++;s.solo++;r.solo++}
- q.msg=solution(q);draw()
+ if(custom)s.k=0;record(true);q.msg=solution(q);draw()
 }
 function press(z){
  let q=s.q;if(q.phase==2)return;
@@ -90,9 +92,133 @@ function press(z){
 }
 function check(){let q=s.q;if(q.phase!=1)return;if(!q.digits){q.msg='Сначала введи число.';return draw()}if(+q.digits!=abs(q.v))return fail('num',q.digits);finish()}
 function report(){
- $('modal').innerHTML='<div class="row"><b>Мой прогресс</b><button onclick="this.closest(\'dialog\').close()">Закрыть</button></div><p>Решено самостоятельно с первой попытки — <b>'+s.solo+' из '+s.total+'</b>. С подсказкой — '+s.hints+'.</p><p>Ошибок в знаке — '+s.sign+'<br>Ошибок в вычислениях — '+s.num+'</p><b>Самостоятельно / решено</b>'+Object.entries(s.rows).map(([l,r])=>'<div class="row"><span>'+l+'. '+names[Math.min(l,14)-1]+'</span><b>'+r.solo+' / '+r.total+'</b></div>').join('')+'<details><summary>Последние ошибки</summary>'+(s.errors.join('<br>')||'Пока ошибок нет.')+'</details><details><summary>Все темы</summary>'+names.map((x,i)=>i+1+'. '+x).join('<br>')+'<p>После 14-го уровня числа постепенно растут до четырёхзначных. Тренировка продолжается без ограничения по времени.</p></details><details><summary>Начать заново</summary><p>Весь прогресс в этом браузере будет удалён.</p><button onclick="s=fresh();next();$(\'modal\').close()">Сбросить прогресс</button></details>';
+ $('modal').innerHTML='<div class="row"><b>Мой прогресс</b><button onclick="this.closest(\'dialog\').close()">Закрыть</button></div><p>Решено самостоятельно с первой попытки — <b>'+s.solo+' из '+s.total+'</b>. С подсказкой — '+s.hints+'.</p><p>Ошибок в знаке — '+s.sign+'<br>Ошибок в вычислениях — '+s.num+'</p><b>Самостоятельно / решено</b>'+Object.entries(s.rows).map(([l,r])=>'<div class="row"><span>'+l+'. '+names[Math.min(l,14)-1]+'</span><b>'+r.solo+' / '+r.total+'</b></div>').join('')+'<details><summary>Последние ошибки</summary>'+(s.errors.map(esc).join('<br>')||'Пока ошибок нет.')+'</details><details><summary>Все темы</summary>'+names.map((x,i)=>i+1+'. '+x).join('<br>')+'<p>После 14-го уровня числа постепенно растут до четырёхзначных. Тренировка продолжается без ограничения по времени.</p></details><details><summary>Начать заново</summary><p>Весь прогресс в этом браузере будет удалён.</p><button onclick="s=fresh();s.l=job?.start||1;if(job)student();next();$(\'modal\').close()">Сбросить прогресс</button></details>';
+ if(job)$('modal').querySelector('details:last-of-type')?.remove();
+ if(custom){$('modal').querySelectorAll('.row span').forEach(n=>n.textContent=custom.name);$('modal').querySelectorAll('details')[1]?.remove()}
  $('modal').showModal()
 }
-document.addEventListener('keydown',e=>{if($('modal').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;let z=e.key;if(z=='Enter'){if(document.activeElement.tagName=='BUTTON')return;e.preventDefault();s.q.phase==2?next():check()}else press(({'-':'−',Backspace:'⌫',Delete:'C'})[z]||z)});
-s.q?draw():next()
+document.addEventListener('keydown',e=>{if(teacher||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||$('modal').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;let z=e.key;if(z=='Enter'){if(document.activeElement.tagName=='BUTTON')return;e.preventDefault();s.q.phase==2?next():check()}else press(({'-':'−',Backspace:'⌫',Delete:'C'})[z]||z)});
+</script><style>
+#desk{margin:18px auto 60px;width:min(640px,94%)}#desk article,#sharebox{padding:18px;margin:14px 0;overflow-wrap:anywhere}input,textarea,select{display:block;width:100%;border:1px solid #b9cbd5;background:white;border-radius:11px;padding:12px;font:inherit;color:inherit;margin:6px 0 13px}textarea{min-height:115px}#desk h1{max-width:none}#desk h2{margin:4px 0 10px}#desk summary{color:#05655f}#desk a{color:#076560}#desk .row{flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}.stats div{background:#e9f6f2;padding:9px;border-radius:12px}.stats b{display:block;font-size:21px}.stats small{font-size:12px}.nav{text-align:center;margin-top:10px}.err{background:#fff5df;border-radius:10px;padding:10px;margin:6px 0}.muted{font-size:14px;color:#53677b}#status{position:sticky;bottom:8px;background:#153755;color:white;border-radius:12px;padding:12px}#status:empty{display:none}#sharebox{margin-top:10px;text-align:center;background:white;border-radius:18px}small#sent{display:block}#sharebox:empty{display:none}#desk button{font-size:15px}#desk label{font-weight:600;font-size:15px}#desk p{margin:10px 0}#desk .hero{background:#153755;color:white}#desk .hero small{color:#8ce3cf}progress{accent-color:#00786d;width:100%}
+</style>
+<div id="desk" hidden></div>
+<script>
+const root=location.href.split('#')[0].split('?')[0],frag=location.hash.slice(1),enc=new TextEncoder(),dec=new TextDecoder(),C=crypto.subtle;
+function b64(a){let s='';for(let b of a)s+=String.fromCharCode(b);return btoa(s).replaceAll('/','_').replaceAll('+','-').replaceAll('=','')}
+const un=s=>Uint8Array.from(atob(s.replaceAll('_','/').replaceAll('-','+')),c=>c.charCodeAt(0)),pack=x=>b64(enc.encode(JSON.stringify(x))),unpack=x=>JSON.parse(dec.decode(un(x))),token=(n=24)=>b64(crypto.getRandomValues(new Uint8Array(n))),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+async function derive(pass,salt){return C.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt:un(salt)},await C.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(k,x){let iv=un(token(12));return b64(iv)+'.'+b64(new Uint8Array(await C.encrypt({name:'AES-GCM',iv},k,enc.encode(JSON.stringify(x)))))}
+async function openBox(k,x){let [iv,d]=x.split('.');return JSON.parse(dec.decode(await C.decrypt({name:'AES-GCM',iv:un(iv)},k,un(d))))}
+const akey=a=>C.importKey('raw',un(a.secret),'AES-GCM',false,['encrypt','decrypt']),day=()=>new Date().toLocaleDateString('sv-SE'),stamp=t=>new Date(t).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}),valid=u=>/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u);
+let job=null,custom=null,teacher=frag=='teacher'||frag.startsWith('r.'),db,vault,salt,local='znaki-class-1',clock=Date.now(),syncing=false;
+if(frag.startsWith('a.')){try{job=unpack(frag.slice(2));if(!/^[\w-]{16}$/.test(job.id)||un(job.secret).length!=32||job.url&&!valid(job.url)||!Number.isInteger(job.start)||job.start<1||job.start>14)throw Error();custom=job.topic||null;if(custom&&(!custom.items.length||custom.items.some(i=>!Number.isSafeInteger(i.v)||abs(i.v)>999999999||typeof i.t!='string')))throw Error();key='practice-'+job.id;s=JSON.parse(localStorage.getItem(key))||{...fresh(),l:job.start};}catch{job=null;custom=null;alert('Ссылка повреждена. Попроси учителя прислать её ещё раз.')}}
+window.onhashchange=()=>location.reload()
+function jump(h){location.hash=h;location.reload()}
+function notify(t){$('status').textContent=t}
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch{prompt('Скопируйте текст',t);return false}}
+let writes=Promise.resolve();
+function commit(){let data=structuredClone(db),k=vault,st=salt;writes=writes.then(async()=>{localStorage.setItem(local,JSON.stringify({salt:st,data:await seal(k,data)}))}).catch(()=>alert('Не удалось сохранить. Проверьте свободное место и доступ к хранилищу.'));return writes}
+function login(){
+ document.querySelector('main').hidden=true;$('desk').hidden=false;
+ let exists=!!localStorage.getItem(local);
+ $('desk').innerHTML='<header><b><i>±</i> Плюс и минус</b><button onclick="jump(\'\')">К тренировке</button></header><article><h1>Кабинет учителя</h1><p>'+(exists?'Введите пароль этого кабинета.':'Создайте кабинет на этом устройстве. Для работы с телефона откройте кабинет сразу на нём. Пароль защищает список и отчёты. Сохраните резервную копию после добавления заданий. При очистке браузера данные будут потеряны.')+'</p><form onsubmit="unlock(event)"><label>Пароль<input type="password" id="pw" minlength="8" placeholder="От 8 символов" required></label>'+(exists?'':'<label>Повторите пароль<input id="again" type="password" required></label>')+'<button class="primary">'+(exists?'Войти':'Создать кабинет')+'</button></form><p id="problem"></p>'+(exists?'':'<details><summary>Перенести кабинет из копии</summary><input type="file" accept=".json" onchange="restore(this)"></details>')+'</article>'
+}
+async function restore(input){try{let x=JSON.parse(await input.files[0].text());if(!x.salt||!x.data)throw Error();let p=prompt('Введите пароль резервной копии');if(!p)return;let d=await openBox(await derive(p,x.salt),x.data);if(!Array.isArray(d.jobs))throw Error();localStorage.setItem(local,JSON.stringify(x));login()}catch{alert('Проверьте пароль и файл копии.')}}
+async function unlock(e){
+ e.preventDefault();if($('again')&&$('pw').value!=$('again').value){$('problem').textContent='Пароли различаются';return}
+ try{let box=JSON.parse(localStorage.getItem(local));salt=box?.salt||token(16);vault=await derive($('pw').value,salt);db=box?await openBox(vault,box.data):{kids:[],topics:[],jobs:[],admin:token(32),url:''};await commit();dash();if(frag.startsWith('r.'))await receive(frag);if(db.jobs.some(a=>a.j.url))pull()}catch{$('problem')&&($('problem').textContent='Не удалось войти. Проверьте пароль.')}
+}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem(local)],{type:'application/json'}));a.download='Znaki-'+day()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function addKid(){let n=$('kid').value.trim();if(!n||db.kids.includes(n))return notify('Укажите новый псевдоним.');db.kids.push(n);commit();dash();$('who').value=db.kids.length-1;notify('Ученик добавлен. Выберите тему и создайте ссылку.')}
+function addTopic(){
+ let name=$('topic').value.trim(),rows=$('items').value.trim().split('\n'),items=[];
+ if(!name||rows.length>30)return notify('Введите название и от 1 до 30 заданий.');
+ for(let line of rows){let [t,v,h='',...extra]=line.split('|').map(x=>x.trim());if(!t||t.length>140||!/^[-−+]?\d{1,9}$/.test(v)||extra.length||h.length>180)return notify('Проверьте строку '+(items.length+1)+'. Нужны вопрос, разделитель | и целый ответ.');items.push({t,v:Number(v.replace('−','-')),h})}
+ db.topics.push({name,items});commit();dash();$('what').value='t'+(db.topics.length-1);notify('Тема добавлена. Задания пойдут в указанном порядке.')
+}
+async function api(url,data){let r=await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});let out=await r.json();if(!out.ok)throw Error();return out}
+async function assign(){
+ if(!db.kids.length)return notify('Сначала добавьте ученика.');
+ let v=$('what').value,n=Number($('goal').value);if(!Number.isInteger(n)||n<1||n>200)return notify('Цель на день — от 1 до 200.');
+ let j={id:token(12),secret:token(32),write:token(),url:db.url,start:v[0]=='t'?1:Number(v),topic:v[0]=='t'?db.topics[+v.slice(1)]:null,goal:n};
+ if(j.url)try{notify('Подключаю задание…');await api(j.url,{op:'add',admin:db.admin,id:j.id,write:j.write})}catch{return notify('Нет связи с Google. Проверьте подключение или отключите его для новых заданий.')}
+ db.jobs.unshift({kid:+$('who').value,j});await commit();dash();showLink(0)
+}
+function invite(j){return root+'#a.'+pack(j)}
+function showLink(i){let t=invite(db.jobs[i].j);$('out'+i).innerHTML='<textarea readonly onclick="this.select()">'+esc(t)+'</textarea><small>Передайте ссылку только этому ученику.'+(t.length>1900?' Длинную ссылку лучше отправить целиком как текст.':'')+'</small>';copy(t).then(ok=>notify(ok?'Ссылка скопирована. Отправьте ученику.':'Ссылка показана в карточке.'))}
+function stats(r){return '<div class="stats">'+[['Решено',r.total],['Сразу верно',r.solo],['Точность',r.total?Math.round(100*r.solo/r.total)+'%':'—'],['Знак',r.sign],['Вычисления',r.num],['Подсказки',r.hints]].map(([x,y])=>'<div><b>'+esc(y)+'</b><small>'+x+'</small></div>').join('')+'</div>'}
+function card(a,i){
+ let {j,r}=a,d=r?.days?.[day()]||0;
+ return '<article><div class="row"><h2>'+esc(db.kids[a.kid])+'</h2><small>'+(j.url?'Автоотчёт':'Ручной отчёт')+'</small></div>'+esc(j.topic?.name||'С уровня '+j.start+' · '+names[j.start-1])+'<div id="result'+i+'">'+result(a)+'</div><button onclick="showLink('+i+')">Скопировать задание</button><div id="out'+i+'"></div></article>'
+}
+function result({j,r}){
+ if(!r)return '<p class="muted">Ждём первый отчёт · цель '+j.goal+' в день</p>';
+ let d=r.days[day()]||0;
+ let weak=Object.entries(r.rows).filter(([l,v])=>v.sign+v.num>0).sort((a,b)=>b[1].sign+b[1].num-a[1].sign-a[1].num)[0];
+ let advice=weak?'<p class="err">Повторить · '+esc(j.topic?.name||names[Math.min(+weak[0],14)-1])+'<br><small>'+(weak[1].sign>weak[1].num?'Сначала отработайте выбор знака.':weak[1].sign<weak[1].num?'Проверьте вычисления без знака.':'Разберите знак и вычисления отдельно.')+'</small></p>':'';
+ return stats(r)+advice+'<small>Сегодня '+esc(d)+' из '+j.goal+' · '+(j.topic?'Своя тема':'Уровень '+esc(r.l))+' · '+Math.floor(r.sec/60)+' мин '+r.sec%60+' с</small><progress max="'+j.goal+'" value="'+Number(d)+'"></progress><small>Последняя активность '+stamp(r.time)+'</small><details><summary>Ошибки и динамика</summary><b>Последние 10 ошибок</b>'+ (r.errors.map(x=>'<div class="err">'+esc(x)+'</div>').join('')||'<p>Ошибок нет</p>')+'<p>Самостоятельно / решено</p>'+Object.entries(r.rows).map(([l,v])=>'<p>'+esc(j.topic?.name||names[Math.min(+l,14)-1])+' · '+esc(v.solo)+' / '+esc(v.total)+'</p>').join('')+Object.entries(r.days).reverse().map(([date,v])=>'<div class="row"><small>'+esc(date)+'</small><b>'+esc(v)+'</b></div><progress max="'+Math.max(j.goal,...Object.values(r.days).map(Number))+'" value="'+Number(v)+'"></progress>').join('')+'</details><p></p>'
+}
+function dash(){
+ $('desk').innerHTML=`<header><b><i>±</i> Мой класс</b><button onclick="jump('')">К тренировке</button><button onclick="jump('teacher')">Выйти</button></header>
+ <article class="hero"><small>КАБИНЕТ УЧИТЕЛЯ</small><h1>Ученики и задания</h1>Учеников · ${db.kids.length}　Заданий · ${db.jobs.length}<p>${db.url?'Подключена автоотправка для новых заданий.':'Ученик копирует отчёт и отправляет вам. Вставьте его ниже.'}</p></article>
+ <article><details ${db.kids.length?'':'open'}><summary>＋ Добавить ученика</summary><input id="kid" maxlength="40" placeholder="Псевдоним, например Луна"><button onclick="addKid()">Добавить</button></details>
+ <details><summary>＋ Создать тему</summary><input id="topic" maxlength="55" placeholder="Название, например Уравнения"><label>Вопрос | целый ответ | подсказка</label><p class="muted">По одному заданию на строку, до 30. Подсказка необязательна. Расположите примеры от простых к сложным.</p><textarea id="items" placeholder="x + 3 = 1, x | -2 | Вычти 3 из обеих частей&#10;2x = 8, x | 4"></textarea><button onclick="addTopic()">Сохранить тему</button></details>
+ <hr style="border:0;border-top:1px solid #dde5ea"><h2>Новое задание</h2><label>Ученик<select id="who">${db.kids.map((x,i)=>'<option value="'+i+'">'+esc(x)+'</option>').join('')}</select></label><label>Тема или стартовый уровень<select id="what">${db.topics.map((x,i)=>'<option value="t'+i+'">'+esc(x.name)+'</option>').join('')+names.map((x,i)=>'<option value="'+(i+1)+'">'+(i+1)+'. '+x+'</option>').join('')}</select></label><label>Цель на день<input type="number" min="1" max="200" id="goal" value="10"></label><button class="primary" onclick="assign()">Создать ссылку ученику</button></article>
+ <article><details><summary>Вставить отчёт ученика</summary><textarea id="incoming" placeholder="Ссылка или код отчёта"></textarea><button onclick="receive($('incoming').value)">Принять отчёт</button></details>
+ <details><summary>Автоотправка через Google</summary><p>Настройте один раз до выдачи ссылок. Отчёты шифруются в браузере. Псевдонимы остаются у вас. Открытый кабинет проверяет новые отчёты раз в минуту. Старые задания сохраняют прежний режим.</p><ol><li>Скопируйте личный код. Не отправляйте его ученикам.</li><li>Откройте <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">новый проект Google Apps Script</a> в своём аккаунте. Замените весь код и сохраните.</li><li>Выберите «Развернуть → Новое развёртывание → Веб-приложение». Выполнять от вашего имени, доступ для всех, включая пользователей без входа. Если такой вариант недоступен, используйте ручные отчёты.</li><li>Вставьте адрес веб-приложения с окончанием /exec.</li></ol><button onclick="copy(serverCode()).then(ok=>ok&&notify('Код скопирован'))">Скопировать код Google</button><input id="url" value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="connect()">Проверить и подключить</button> <button onclick="db.url='';commit();dash()">Отключить для новых</button></details>
+ <details><summary>Резервная копия</summary><p>Кабинет хранится в этом браузере. Сохраните зашифрованную копию после изменений. На новом устройстве выберите перенос на экране входа. Пароль восстановить нельзя.</p><button onclick="backup()">Скачать копию</button></details></article>
+ <div class="row"><h2>Результаты</h2>${db.jobs.some(a=>a.j.url)?'<button onclick="pull(true)">Обновить</button>':''}</div><select id="filter" onchange="filterCards()"><option value="">Все ученики</option>${db.kids.map((x,i)=>'<option value="'+i+'">'+esc(x)+'</option>').join('')}</select><div id="cards">${db.jobs.map(card).join('')||'<p>Здесь появятся выданные задания.</p>'}</div><div id="status" role="status"></div>`
+}
+function filterCards(){db.jobs.forEach((a,i)=>$('cards').children[i].hidden=$('filter').value!==''&&a.kid!=+$('filter').value)}
+function serverCode(){return `function doPost(e){
+ var lock=LockService.getScriptLock();
+ try{
+ var x=JSON.parse(e.postData.contents),p=PropertiesService.getScriptProperties(),admin=x.admin==='${db.admin}',out={ok:true};
+ if(!lock.tryLock(5000))throw Error();
+ if(admin&&x.op==='list'){out.rows={};x.ids.forEach(function(id){if(/^[a-zA-Z0-9_-]{16}$/.test(id))out.rows[id]=p.getProperty('r'+id)})}
+ else if(/^[a-zA-Z0-9_-]{16}$/.test(x.id)&&typeof x.write==='string'&&x.write.length===32){
+ if(admin&&x.op==='add')p.setProperty('w'+x.id,x.write);
+ else if(x.op==='put'&&p.getProperty('w'+x.id)===x.write&&typeof x.box==='string'&&x.box.length<=8800)p.setProperty('r'+x.id,x.box);
+ else throw Error()
+ }else throw Error()
+ }catch(err){out={ok:false}}finally{if(lock.hasLock())lock.releaseLock()}
+ return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
+}`}
+async function connect(){let url=$('url').value.trim();if(!valid(url))return notify('Нужен адрес Google Apps Script, который заканчивается на /exec.');try{notify('Проверяю связь…');await api(url,{op:'list',admin:db.admin,ids:[]});db.url=url;await commit();dash();notify('Подключение проверено. Создайте новые ссылки.')}catch{notify('Нет доступа. Проверьте развёртывание и личный код.')}}
+async function merge(a,box){
+ let r=await openBox(await akey(a.j),box);if(r.id!==a.j.id||!Number.isSafeInteger(r.total)||!Array.isArray(r.errors)||!r.rows||!r.days||!Number.isFinite(r.time))throw Error();
+ if(a.r&&(a.r.total>r.total||a.r.total==r.total&&a.r.time>=r.time))return false;
+ let markup=result({j:a.j,r});a.r=r;$('result'+db.jobs.indexOf(a)).innerHTML=markup;return true
+}
+async function receive(str){
+ try{let [type,id,iv,data]=str.trim().split('#').pop().split('.'),a=db.jobs.find(x=>x.j.id==id);if(type!='r'||!a)throw Error();let ok=await merge(a,iv+'.'+data);await commit();notify(ok?'Отчёт принят · '+db.kids[a.kid]:'Этот отчёт уже учтён или есть более свежий.');if(ok){$('filter').value=a.kid;filterCards();$('result'+db.jobs.indexOf(a)).scrollIntoView({block:'center'})}if(frag.startsWith('r.'))history.replaceState(null,'','#teacher')}catch{notify('Не удалось прочитать отчёт. Проверьте ссылку и кабинет.')}
+}
+async function pull(manual=false){
+ if(syncing||!db)return;syncing=true;let updated=0;
+ try{for(let url of new Set(db.jobs.map(a=>a.j.url).filter(Boolean))){
+ let group=db.jobs.filter(a=>a.j.url===url),data=await api(url,{op:'list',admin:db.admin,ids:group.map(a=>a.j.id)});
+ for(let a of group){let box=data.rows[a.j.id];if(box&&await merge(a,box))updated++}
+ }if(manual||updated)notify('Обновлено отчётов · '+updated)}catch{notify('Ошибка обновления. Можно вставить отчёт вручную.')}finally{if(updated)await commit();syncing=false}
+}
+setInterval(()=>{if(teacher&&db&&!document.hidden)pull()},60000)
+function student(){
+ let n=s.days?.[day()]||0;
+ $('sharebox').innerHTML='<b>Сегодня '+n+' из '+job.goal+'</b><progress value="'+n+'" max="'+job.goal+'"></progress><small id="sent">'+(job.url?'Отчёт отправляется учителю автоматически.':'После занятия скопируй отчёт и отправь учителю.')+'</small><br><button class="link" onclick="manualReport()">Скопировать отчёт</button><div id="fallback"></div>';
+}
+async function reportBox(){
+ let {total,solo,sign,num,hints,l,errors,rows,sec,time,days}=s;
+ let r={id:job.id,total,solo,sign,num,hints,l,errors,rows:Object.fromEntries(Object.entries(rows).slice(-16)),days:Object.fromEntries(Object.entries(days||{}).slice(-30)),sec:sec||0,time:time||Date.now()};
+ return seal(await akey(job),r)
+}
+async function manualReport(){
+ let t=root+'#r.'+job.id+'.'+await reportBox();
+ $('fallback').innerHTML='<textarea readonly onclick="this.select()">'+esc(t)+'</textarea>';
+ if(await copy(t))$('sent').textContent='Скопировано. Отправь отчёт учителю личным сообщением.'
+}
+let pending=Promise.resolve();
+function record(solved){
+ if(!job)return;let now=Date.now();s.sec=(s.sec||0)+Math.min(120,Math.round((now-clock)/1000));clock=now;s.time=now;s.days??={};if(solved)s.days[day()]=(s.days[day()]||0)+1;student();save();
+ if(job.url){$('sent').textContent='Отправляю…';pending=pending.then(async()=>{try{await api(job.url,{op:'put',id:job.id,write:job.write,box:await reportBox()});$('sent').textContent='Отчёт отправлен учителю.'}catch{$('sent').textContent='Автоотправка не удалась. Скопируй отчёт и отправь учителю.'}})}
+}
+if(teacher)login();else{if(job){student();$('teacherLink').hidden=true}if(custom){$('foot').textContent='Задания идут по кругу. После ошибки повтори пример самостоятельно.'}s.q?draw():next()}
 </script></html>
