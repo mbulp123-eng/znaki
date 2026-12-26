@@ -143,7 +143,7 @@ function addTopic(){
  for(let line of rows){let [t,v,h='',...extra]=line.split('|').map(x=>x.trim());if(!t||t.length>140||!/^[-−+]?\d{1,9}$/.test(v)||extra.length||h.length>180)return notify('Проверьте строку '+(items.length+1)+'. Нужны вопрос, разделитель | и целый ответ.');items.push({t,v:Number(v.replace('−','-')),h})}
  db.topics.push({name,items});commit();dash();$('what').value='t'+(db.topics.length-1);notify('Тема добавлена. Задания пойдут в указанном порядке.')
 }
-async function api(url,data){let r=await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});let out=await r.json();if(!out.ok)throw Error();return out}
+async function api(url,data){let r=await fetch(url,{method:'POST',credentials:'omit',body:JSON.stringify(data),signal:AbortSignal.timeout(45000)});let out=await r.json();if(!out.ok)throw Error();return out}
 async function assign(){
  if(!db.kids.length)return notify('Сначала добавьте ученика.');
  let v=$('what').value,n=Number($('goal').value);if(!Number.isInteger(n)||n<1||n>200)return notify('Цель на день — от 1 до 200.');
@@ -171,12 +171,14 @@ function result({j,r}){
 }
 function dash(){
  $('desk').innerHTML=`<header><b><i>±</i> Мой класс</b><button onclick="jump('')">К тренировке</button><button onclick="jump('teacher')">Выйти</button></header>
- <article class="hero"><small>КАБИНЕТ УЧИТЕЛЯ</small><h1>Ученики и задания</h1>Учеников · ${db.kids.length}　Заданий · ${db.jobs.length}<p>${db.url?'Подключена автоотправка для новых заданий.':'Ученик копирует отчёт и отправляет вам. Вставьте его ниже.'}</p></article>
+ <article class="hero"><small>КАБИНЕТ УЧИТЕЛЯ</small><h1>Ученики и задания</h1>Учеников · ${db.kids.length}　Заданий · ${db.jobs.length}<p>${db.url?'Автоотчёты подключены. Результаты обновляются раз в минуту, пока кабинет открыт.':'Для автоматической отправки подключите кабинет ниже. До подключения доступны ручные отчёты.'}</p></article>
+ <article> <details ${db.url?'':'open'}><summary>Подключить автоотчёты</summary><p>Введите личный код один раз на своём устройстве. Сохраните резервную копию кабинета после подключения. Для старых заданий обновите ссылку в карточке ученика.</p><input id="pin" type="password" autocomplete="off" placeholder="Личный код учителя"><button id="pair" onclick="activate()">Подключить автоотчёты</button></details>
+</article>
  <article><details ${db.kids.length?'':'open'}><summary>＋ Добавить ученика</summary><input id="kid" maxlength="40" placeholder="Псевдоним, например Луна"><button onclick="addKid()">Добавить</button></details>
  <details><summary>＋ Создать тему</summary><input id="topic" maxlength="55" placeholder="Название, например Уравнения"><label>Вопрос | целый ответ | подсказка</label><p class="muted">По одному заданию на строку, до 30. Подсказка необязательна. Расположите примеры от простых к сложным.</p><textarea id="items" placeholder="x + 3 = 1, x | -2 | Вычти 3 из обеих частей&#10;2x = 8, x | 4"></textarea><button onclick="addTopic()">Сохранить тему</button></details>
  <hr style="border:0;border-top:1px solid #dde5ea"><h2>Новое задание</h2><label>Ученик<select id="who">${db.kids.map((x,i)=>'<option value="'+i+'">'+esc(x)+'</option>').join('')}</select></label><label>Тема<select id="what"><option value="1">Действия с целыми числами</option>${db.topics.map((x,i)=>'<option value="t'+i+'">'+esc(x.name)+'</option>').join('')}</select></label><p class="muted">В теме «Действия с целыми числами» этапы сменяются автоматически после 10 верных решений подряд. Дневная цель не меняет это правило.</p><label>Цель на день<input type="number" min="1" max="200" id="goal" value="10"></label><button class="primary" onclick="assign()">Создать ссылку ученику</button></article>
  <article><details><summary>Вставить отчёт ученика</summary><textarea id="incoming" placeholder="Ссылка или код отчёта"></textarea><button onclick="receive($('incoming').value)">Принять отчёт</button></details>
- <details><summary>Автоотправка через Google</summary><p>Настройте один раз до выдачи ссылок. Отчёты шифруются в браузере. Псевдонимы остаются у вас. Открытый кабинет проверяет новые отчёты раз в минуту. Для ранее выданных заданий нажмите «Подключить и выдать новую ссылку» и перешлите её ученику. Прогресс сохранится в том же браузере.</p><ol><li>Скопируйте личный код. Не отправляйте его ученикам.</li><li>Откройте <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">новый проект Google Apps Script</a> в своём аккаунте. Замените весь код и сохраните.</li><li>Выберите «Развернуть → Новое развёртывание → Веб-приложение». Выполнять от вашего имени, доступ для всех, включая пользователей без входа. Если такой вариант недоступен, используйте ручные отчёты.</li><li>Вставьте адрес веб-приложения с окончанием /exec.</li></ol><button onclick="copy(serverCode()).then(ok=>ok&&notify('Код скопирован'))">Скопировать код Google</button><input id="url" value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="connect()">Проверить и подключить</button> <button onclick="db.url='';commit();dash()">Отключить для новых</button></details>
+ <details><summary>Свой сервер Google</summary><p>Настройте один раз до выдачи ссылок. Отчёты шифруются в браузере. Псевдонимы остаются у вас. Открытый кабинет проверяет новые отчёты раз в минуту. Для ранее выданных заданий нажмите «Подключить и выдать новую ссылку» и перешлите её ученику. Прогресс сохранится в том же браузере.</p><ol><li>Скопируйте личный код. Не отправляйте его ученикам.</li><li>Откройте <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/projects/create">новый проект Google Apps Script</a> в своём аккаунте. Замените весь код и сохраните.</li><li>Выберите «Развернуть → Новое развёртывание → Веб-приложение». Выполнять от вашего имени, доступ для всех, включая пользователей без входа. Если такой вариант недоступен, используйте ручные отчёты.</li><li>Вставьте адрес веб-приложения с окончанием /exec.</li></ol><button onclick="copy(serverCode()).then(ok=>ok&&notify('Код скопирован'))">Скопировать код Google</button><input id="url" value="${esc(db.url)}" placeholder="https://script.google.com/macros/s/…/exec"><button onclick="connect()">Проверить и подключить</button> <button onclick="db.url='';commit();dash()">Отключить для новых</button></details>
  <details><summary>Резервная копия</summary><p>Кабинет хранится в этом браузере. Сохраните зашифрованную копию после изменений. На новом устройстве выберите перенос на экране входа. Пароль восстановить нельзя.</p><button onclick="backup()">Скачать копию</button></details></article>
  <div class="row"><h2>Результаты</h2>${db.jobs.some(a=>a.j.url)?'<button onclick="pull(true)">Обновить</button>':''}</div><select id="filter" onchange="filterCards()"><option value="">Все ученики</option>${db.kids.map((x,i)=>'<option value="'+i+'">'+esc(x)+'</option>').join('')}</select><div id="cards">${db.jobs.map(card).join('')||'<p>Здесь появятся выданные задания.</p>'}</div><div id="status" role="status"></div>`
 }
@@ -195,6 +197,26 @@ function serverCode(){return `function doPost(e){
  }catch(err){out={ok:false}}finally{if(lock.hasLock())lock.releaseLock()}
  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON)
 }`}
+async function activate(){
+ const url='https://script.google.com/macros/s/AKfycbyJwBmKKtEBpPxymYxFJH7c2rZ-1_ETQPYXMVWyEU1dfbm0KCiP58QbAlk68uYkGGguTg/exec',pin=$('pin').value.trim().toLowerCase();
+ if(!/^[a-f0-9]{20}$/.test(pin))return notify('Введите код из 20 символов.');
+ $('pair').disabled=true;
+ let stage=0;
+ try{
+ await writes;
+ let stored=JSON.parse(localStorage.getItem(local));
+ if(!stored||(await openBox(vault,stored.data)).admin!==db.admin)throw Error();
+ stage=1;notify('Подключаю кабинет к Google…');
+ await api(url,{op:'activate',admin:db.admin,pin});
+ stage=2;notify('Проверяю отправку и чтение тестового отчёта…');
+ const id='ZnakiCheck000001',write=token(),k=await akey({secret:token(32)}),check=token();
+ await api(url,{op:'add',admin:db.admin,id,write});
+ await api(url,{op:'put',id,write,box:await seal(k,{check})});
+ const reply=await api(url,{op:'list',admin:db.admin,ids:[id]});
+ if((await openBox(k,reply.rows[id])).check!==check)throw Error();
+ db.url=url;await commit();dash();notify('Тестовый отчёт получен. Автоотчёты подключены. Сохраните резервную копию кабинета.');
+ }catch{notify(['Сначала сохраните кабинет в обычном браузере.','Проверьте интернет и код. Если другой кабинет уже активирован, восстановите его резервную копию.','Не удалось проверить передачу. Повторите подключение в этом же кабинете.'][stage])}finally{if($('pair'))$('pair').disabled=false}
+}
 async function connect(){let url=$('url').value.trim();if(!valid(url))return notify('Нужен адрес Google Apps Script, который заканчивается на /exec.');try{notify('Проверяю связь…');await api(url,{op:'list',admin:db.admin,ids:[]});db.url=url;await commit();dash();notify('Подключение проверено. Создайте новые ссылки.')}catch{notify('Нет доступа. Проверьте развёртывание и личный код.')}}
 async function merge(a,box){
  let r=await openBox(await akey(a.j),box);if(r.id!==a.j.id||!Number.isSafeInteger(r.total)||!Array.isArray(r.errors)||!r.rows||!r.days||!Number.isFinite(r.time))throw Error();
@@ -228,9 +250,20 @@ async function manualReport(){
 }
 let pending=Promise.resolve();
 function record(solved){
- if(!job)return;let now=Date.now();s.sec=(s.sec||0)+Math.min(120,Math.round((now-clock)/1000));clock=now;s.time=now;s.days??={};if(solved)s.days[day()]=(s.days[day()]||0)+1;student();save();
+ if(!job)return;let now=Date.now();s.sec=(s.sec||0)+Math.min(120,Math.round((now-clock)/1000));clock=now;s.time=Math.max(now,(s.time||0)+1);s.days??={};if(solved)s.days[day()]=(s.days[day()]||0)+1;student();save();
  if(job.url){s.unsent=true;save();sendReport()}}
-function sendReport(){if(job?.url&&s.unsent){$('sent').textContent='Отправляю…';pending=pending.then(async()=>{let sentAt=s.time;try{await api(job.url,{op:'put',id:job.id,write:job.write,box:await reportBox()});if(s.time===sentAt){s.unsent=false;save();$('sent').textContent='Отчёт отправлен учителю.'}}catch{$('sent').textContent='Автоотправка не удалась. Скопируй отчёт и отправь учителю.'}})}
+let sending=false,retryTimer;
+function sendReport(){
+ if(!job?.url||!s.unsent||sending)return;
+ clearTimeout(retryTimer);sending=true;$('sent').textContent='Отправляю…';
+ pending=(async()=>{try{
+ do{
+ let sentAt=s.time;
+ await api(job.url,{op:'put',id:job.id,write:job.write,box:await reportBox()});
+ if(s.time===sentAt){s.unsent=false;save();$('sent').textContent='Отчёт отправлен учителю.'}
+ }while(s.unsent)
+ }catch{$('sent').textContent='Отчёт сохранён. Повторю отправку через 30 секунд.';retryTimer=setTimeout(sendReport,30000)}
+ finally{sending=false}})()
 }
 if(teacher)login();else{if(!s.streakVersion){s.k=0;s.streakVersion=1;}if(job){student();sendReport();window.addEventListener("online",sendReport);$('teacherLink').hidden=true}if(custom){$('foot').textContent='Задания идут по кругу. После ошибки повтори пример самостоятельно.'}s.q?draw():next();autoAdvance()}
 </script></html>
