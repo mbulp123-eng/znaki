@@ -1,0 +1,98 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Плюс и минус • Тренажёр</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf4f6;color:#182e49;font:16px/1.45 system-ui,sans-serif}main{width:min(600px,94%);margin:2vh auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:14px}b,strong{font-weight:750}button{font:inherit;font-weight:650;color:inherit;border:0;background:#eaf0f7;cursor:pointer;border-radius:14px;padding:11px 15px;touch-action:manipulation}button:hover{filter:brightness(.96)}button:active{transform:scale(.97)}button:focus-visible{outline:3px solid #f29830}header button,.link{color:#066c68;background:transparent;font-size:14px;padding:10px 6px}i{display:inline-block;background:#143959;color:white;padding:0 8px;border-radius:11px;font:bold 26px/36px system-ui;vertical-align:middle;margin-right:6px}
+article,dialog{background:white;border:0;border-radius:25px;box-shadow:0 10px 35px #213c5410;overflow:hidden;color:inherit}.banner{background:#153755;color:white;padding:19px 5%;position:relative;isolation:isolate}.banner svg{position:absolute;right:0;bottom:0;height:100%;z-index:-1}.banner b{color:#86eed2;font-size:14px}h1{font-size:clamp(18px,4vw,24px);margin:5px 0 12px;max-width:74%;line-height:1.2}#bar{display:flex;gap:5px;width:56%}#bar span{height:7px;flex:1;border-radius:5px;background:#ffffff32}#bar .on{background:#70e6bf}section{text-align:center;padding:18px 5%}small,footer{font-size:14px;color:#52687e}#exp{font-weight:720;font-size:clamp(32px,8vw,50px);margin:10px 0;line-height:1.3;overflow-wrap:anywhere}#exp.long{font-size:clamp(22px,5vw,32px)}em{color:#007669;font-style:normal}#line svg{width:100%;max-width:450px;display:block;margin:auto}h2{font-size:18px;margin:14px 0}#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#keys button{font-size:24px;padding:7px;min-height:46px}.sign button{font-size:34px!important;padding:14px 0!important}.sign button:first-child{background:#eee8ff;color:#6342ac}.sign button:last-child,.good{background:#daf6ec;color:#006855}.primary{background:#00786d;color:white;width:100%;margin-top:10px}aside{background:#fff3d9;color:#704213;border-radius:15px;text-align:left;padding:13px;margin:12px 0}aside:empty{display:none}footer{text-align:center;margin:15px 0}dialog{width:min(460px,94%);max-height:86vh;overflow:auto;padding:20px}dialog::backdrop{background:#0e233a80}dialog .row{padding:8px 0;border-bottom:1px solid #e5edf1}dialog p{font-size:15px}summary{cursor:pointer;margin:14px 0;font-weight:bold}#save{font-size:13px;margin-top:7px}button:disabled{opacity:.45} @media(max-width:440px){.banner svg{right:-27px}section{padding:12px 4%}header{margin-bottom:6px}main{margin:6px auto}header b{font-size:15px}}
+</style>
+<main><header><b><i>±</i> Плюс и минус</b><button onclick="report()">Мой прогресс ↗</button></header>
+<article><div class="banner"><svg viewBox="0 0 180 126" aria-hidden="true"><circle cx="130" cy="53" r="29" fill="#ffd17e"/><path fill="#326386" d="M0 126L45 62 80 92 143 64 180 92V126"/><path fill="#21958a" d="M22 126L97 37 179 126"/><path fill="#d8fff3" d="M63 77L97 37 131 74 107 64 98 76 86 62"/><path fill="#52c4a4" d="M69 126L153 83 180 109V126"/><path stroke="white" stroke-width="2" d="M97 38V10"/><path fill="#ff9874" d="M98 10L122 18 98 26"/></svg><b id="level"></b><h1 id="title1"></h1><div id="bar"></div></div>
+<section><div class="row"><small id="label"></small><button class="link" id="hint" onclick="helpMe()">Подсказка</button></div>
+<div id="exp"></div><div id="line"></div><aside aria-live="polite" id="msg"></aside><h2 id="ask"></h2><div id="keys"></div><div id="action"></div></section></article>
+<footer>Для перехода реши 5 примеров самостоятельно.<div id="save"></div></footer></main>
+<dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id), abs=Math.abs,sg=Math.sign,N=x=>String(x).replace('-','−'),P=x=>x<0?'('+N(x)+')':N(x),R=n=>1+Math.floor(Math.random()*n),rand=n=>R(2)==1?n:-n;
+const names=['Шаг к нулю','Шаг от нуля','Переход через ноль','Сложение с минусом','Два отрицательных','Вычитаем отрицательное','Сложение и вычитание','Умножение','Деление','Четыре действия','Три слагаемых','Порядок действий','Скобки','Смешанные примеры'];
+const fresh=()=>({l:1,k:0,rows:{},errors:[],total:0,solo:0,sign:0,num:0,hints:0,run:0});
+let s=fresh(),key='znaki_v4';try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(s));$('save').textContent='Прогресс сохраняется в этом браузере.'}catch{$('save').textContent='Сохранение недоступно. Не закрывай вкладку.'}}
+function op(a,o,b){
+ let v=o=='+'?a+b:o=='−'?a-b:o=='·'?a*b:a/b,t=N(a)+' '+o+' '+P(b),step,why;
+ if(o=='·'||o=='∶'){
+ step='Сравни знаки чисел. Одинаковые дают плюс, разные дают минус.';
+ why=(sg(a)==sg(b)?'Знаки одинаковые, результат положительный.':'Знаки разные, результат отрицательный.')+' Без знаков получаем '+abs(a)+' '+o+' '+abs(b)+' = '+abs(v)+'.'
+ }else{
+ let d=o=='+'?b:-b,dir=d>0?'вправо':'влево';
+ step=(o=='−'?'Замени вычитание сложением. Прибавь '+N(d)+'. ':'')+'От точки '+N(a)+' двигайся '+dir+' на '+abs(d)+'.';
+ why=(o=='−'?t+' = '+N(a)+' + '+P(d)+'. ':'')+(!a?'Прибавляем к нулю, число сохраняется.':!d?'Прибавление нуля не меняет число.':!v?'Числа противоположные, их сумма равна нулю.':sg(a)==sg(d)?'Знаки одинаковые. Складываем '+abs(a)+' и '+abs(d)+', сохраняем знак.':'У числа '+N(abs(a)>abs(d)?a:d)+' модуль больше. Берём его знак и вычитаем '+Math.max(abs(a),abs(d))+' − '+Math.min(abs(a),abs(d))+'.')
+ }return {v,t,step,why,a,b,o}
+}
+function gen(l,k,kind){
+ let n=2+Math.min(k,3),a=R(n),b=R(n),c=rand(R(6+k)),p,q,t;
+ if(l==1)return op(-n,'+',k==0?1:k==2?n:R(n-1));
+ if(l==2)return op(-a,'−',b);
+ if(l==3)return k%2?op(a,'−',a+R(n)):op(-a,'+',a+R(n));
+ if(l==4)return op(a+1,'+',-(k==2?a+1:k%2?R(a):a+1+R(n)));
+ if(l==5)return op(-a,'+',-b);
+ if(l==6)return op(k==0?a:-a,'−',-(k==0?b:k%2?a+R(n):Math.max(1,a-1)));
+ let m=l==7?9+k*4:l<10?3+2*k:l<14?10+2*k:Math.min(9999,18+5*(l-14)+k);
+ let o=kind||(l==7?['+','−'][k%2]:l==8?'·':l==9?'∶':['+','−','·','∶', ['+','−','·','∶'][R(4)-1]][k]);
+ let x=R(m),y=R(Math.min(m,12)),u=k%3==1?x:-x,w=k%3==2?y:-y;
+ if(l<11)return op(o=='∶'?u*w:u,o,o=='∶'?w:o=='+'||o=='−'?rand(R(m)):w);
+ if(l==11){p=op(rand(x),k%2?'+':'−',rand(y));q=op(p.v,k%2?'−':'+',c);t=p.t+' '+q.o+' '+P(c)}
+ if(l==12){p=op(u,'·',w);q=op(c,k%2?'+':'−',p.v);t=N(c)+' '+q.o+' '+P(u)+' · '+P(w)}
+ if(l==13){p=op(u,k%2?'+':'−',w);q=op(p.v,'·',c);t='('+p.t+') · '+P(c)}
+ if(l>=14){p=op(rand(x),k%2?'+':'−',rand(y));let r=k%2?op(u*w,'∶',w):op(u,'·',w);q=op(p.v,k%3?'+':'−',r.v);t='('+p.t+') '+q.o+' ('+r.t+')';p.extra=' Затем '+r.t+' = '+N(r.v)+'.'}
+ return {...q,t,step:'Сначала вычисли '+p.t+'. '+(l>=14?'Затем вычисли вторую скобку.':p.step),why:p.t+' = '+N(p.v)+'.'+(p.extra||'')+' Остаётся '+q.t+'. '+q.why}
+}
+function next(){
+ let old=s.q,repeat=old?.used;
+ if(s.k==5){s.k=0;s.l++}
+ let q;for(let i=0;i<30;i++){q=gen(s.l,repeat&&s.l==1?1:s.k,repeat&&s.l<=10?old.o:null);if(q.t!=old?.t)break}
+ s.q={...q,phase:0,digits:'',tries:0,h:0,similar:repeat};draw()
+}
+function axis(q){
+ if(s.l>6)return '';
+ let end=Math.max(5,abs(q.a),abs(q.v)),X=i=>180+i*156/end;
+ let h='<svg viewBox="0 0 360 71" role="img" aria-label="Числовая прямая. Начало движения '+N(q.a)+'"><path d="M10 38H350l-6 -4m6 4l-6 4" stroke="#7891a4" fill="none"/>';
+ for(let i=-end;i<=end;i++)h+='<path stroke="#71879b" d="M'+X(i)+' 34v8"/><text font-size="'+(end>7?10:13)+'" x="'+X(i)+'" y="60" text-anchor="middle" fill="#304960">'+N(i)+'</text>';
+ if(q.h>=2||q.tries||q.phase==2){let x=X(q.a),y=X(q.v);h+='<path d="M'+x+' 33 Q'+(x+y)/2+' -19 '+y+' 33" stroke="#00816d" stroke-width="3" fill="none"/><circle cx="'+y+'" cy="38" r="5" fill="#00816d"/>'}
+ return h+'<circle cx="'+X(q.a)+'" cy="38" r="5" fill="#794ac4"/></svg>'
+}
+function draw(){
+ let q=s.q,done=q.phase==2;
+ $('level').textContent='Уровень '+s.l+'  •  '+s.k+' из 5';$('title1').textContent=names[Math.min(s.l,14)-1];
+ $('bar').innerHTML=Array.from({length:5},(_,i)=>'<span class="'+(i<s.k?'on':'')+'"></span>').join('');
+ $('label').textContent=q.similar?'Закрепление':'Пример № '+(s.total+(done?0:1));
+ $('hint').hidden=done||q.h>=3;$('hint').textContent=q.h==2?'Показать решение':q.h?'Ещё подсказка':'Подсказка';
+ $('exp').className=q.t.length>12?'long':'';$('exp').innerHTML=q.t+' = <em>'+(done?N(q.v):q.phase?(q.v<0?'−':'+')+(q.digits||'□'):'?')+'</em>';
+ $('line').innerHTML=axis(q);$('msg').className=done?'good':'';$('msg').textContent=q.msg||'';
+ $('ask').textContent=done?(s.k==5?'Уровень пройден!':q.used?'Теперь попробуй похожий пример':'Верно!'):q.phase?'Введи число без знака':'Какой знак у ответа?';
+ $('keys').className=q.phase?'':'sign';$('keys').innerHTML=done?'':(q.phase?'123456789C0⌫'.split(''):['−','0','+']).map(z=>'<button aria-label="'+({'−':'Минус','+':'Плюс','C':'Очистить','⌫':'Стереть цифру'}[z]||z)+'" onclick="press(\''+z+'\')">'+(z=='C'?'С':z)+'</button>').join('');
+ $('action').innerHTML=done?'<button class="primary" onclick="next()">'+(s.k==5?'Перейти на уровень '+(s.l+1):'Дальше')+' →</button>':q.phase?'<button class="primary" onclick="check()">Проверить</button>':'';
+ save()
+}
+function solution(q){return q.why+' '+q.t+' = '+N(q.v)+'.'}
+function helpMe(){let q=s.q;if(!q.h)s.hints++;q.used=true;q.h++;q.msg=q.h==1?(s.l<=6?'Фиолетовая точка показывает первое число. В какую сторону пойдёшь?':s.l>=11?'Определи порядок действий. Скобки идут первыми.':q.o=='−'?'Что станет со знаком второго числа после замены вычитания сложением?':q.o=='+'?'Сравни модули чисел.':'Посмотри, совпадают ли знаки двух чисел.'):q.h==2?q.step:solution(q);draw()}
+function fail(type,value){
+ let q=s.q;s[type]++;q.tries++;q.used=true;q[type]=true;s.errors.unshift(q.t+' = '+N(q.v)+'  ·  '+(type=='sign'?'выбран знак ':'введён модуль ')+value);s.errors.length=Math.min(10,s.errors.length);
+ q.msg=(type=='sign'?'Проверь знак. ':'Знак верный. Проверь вычисление. ')+(q.tries>=2?solution(q):type=='sign'?q.step:q.why)+' Попробуй ещё раз.';q.digits='';draw()
+}
+function finish(){
+ let q=s.q;q.phase=2;s.total++;let r=s.rows[s.l]??={total:0,solo:0,sign:0,num:0};r.total++;if(q.sign)r.sign++;if(q.num)r.num++;
+ if(!q.used){s.k++;s.solo++;r.solo++}
+ q.msg=solution(q);draw()
+}
+function press(z){
+ let q=s.q;if(q.phase==2)return;
+ if(!q.phase){if(!['−','0','+'].includes(z))return;if(['−','0','+'][sg(q.v)+1]!=z)return fail('sign',z);if(!q.v)return finish();q.phase=1;q.msg='Знак выбран верно. Теперь найди модуль результата.'}
+ else{if(z=='⌫')q.digits=q.digits.slice(0,-1);else if(z=='C')q.digits='';else if(/^\d$/.test(z)&&q.digits.length<9)q.digits=(q.digits+z).replace(/^0(?=.)/,'');else return;if(q.msg=='Сначала введи число.')q.msg=''}
+ draw()
+}
+function check(){let q=s.q;if(q.phase!=1)return;if(!q.digits){q.msg='Сначала введи число.';return draw()}if(+q.digits!=abs(q.v))return fail('num',q.digits);finish()}
+function report(){
+ $('modal').innerHTML='<div class="row"><b>Мой прогресс</b><button onclick="this.closest(\'dialog\').close()">Закрыть</button></div><p>Решено самостоятельно с первой попытки — <b>'+s.solo+' из '+s.total+'</b>. С подсказкой — '+s.hints+'.</p><p>Ошибок в знаке — '+s.sign+'<br>Ошибок в вычислениях — '+s.num+'</p><b>Самостоятельно / решено</b>'+Object.entries(s.rows).map(([l,r])=>'<div class="row"><span>'+l+'. '+names[Math.min(l,14)-1]+'</span><b>'+r.solo+' / '+r.total+'</b></div>').join('')+'<details><summary>Последние ошибки</summary>'+(s.errors.join('<br>')||'Пока ошибок нет.')+'</details><details><summary>Все темы</summary>'+names.map((x,i)=>i+1+'. '+x).join('<br>')+'<p>После 14-го уровня числа постепенно растут до четырёхзначных. Тренировка продолжается без ограничения по времени.</p></details><details><summary>Начать заново</summary><p>Весь прогресс в этом браузере будет удалён.</p><button onclick="s=fresh();next();$(\'modal\').close()">Сбросить прогресс</button></details>';
+ $('modal').showModal()
+}
+document.addEventListener('keydown',e=>{if($('modal').open||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;let z=e.key;if(z=='Enter'){if(document.activeElement.tagName=='BUTTON')return;e.preventDefault();s.q.phase==2?next():check()}else press(({'-':'−',Backspace:'⌫',Delete:'C'})[z]||z)});
+s.q?draw():next()
+</script></html>
